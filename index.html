@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D3 Line Chart – NBA Points & Rules</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+  </head>
+  <body>
+    <h1>Circle</h1>
+    <svg id="circleSVG" width="600" height="600"></svg>
+
+    <div id="league-tooltip" class="hidden tooltip">
+      <p><strong id="tooltip-years"></strong></p>
+      <p id="tooltip-league"></p>
+    </div>
+
+    <h1>NBA Scoring Trends and Rule Changes</h1>
+    <svg id="chart" width="800" height="500"></svg>
+
+    <div id="tooltip" class="hidden tooltip">
+      <p><strong id="tooltip-year"></strong></p>
+      <p id="tooltip-rule"></p>
+      <p id="tooltip-outcome"></p>
+    </div>
+
+    <h1>Duration of Major Basketball Leagues</h1>
+    <svg id="leagues" width="900" height="600"></svg>
+
+    <script src="script.js"></script>
+  </body>
+</html>
