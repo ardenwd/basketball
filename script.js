@@ -2,7 +2,15 @@ const svg = d3.select("#chart");
 const width = +svg.attr("width");
 const height = +svg.attr("height");
 const margin = { top: 40, right: 40, bottom: 50, left: 60 };
-
+const colors = [
+  "#41868C",
+  "#83A3A6",
+  "#85577F",
+  "#A8719A",
+  "#AD7979",
+  "#E48282",
+  "#EFC478",
+];
 Promise.all([
   d3.csv("points.csv", (d) => ({ year: +d.year, points_avg: +d.points_avg })),
   d3.csv("nba_rule_changes.csv", (d) => ({
@@ -16,8 +24,6 @@ Promise.all([
     .scaleLinear()
     .domain(d3.extent(pointsData, (d) => d.year))
     .range([margin.left, width - margin.right]);
-
-  console.log(ruleData);
 
   const y = d3
     .scaleLinear()
@@ -54,8 +60,8 @@ Promise.all([
     .attr("d", line);
 
   // Tooltip setup
-  const tooltip = d3.select("#tooltip");
 
+  const tooltip = d3.select("#tooltip");
   // Rule change dots
   svg
     .selectAll(".rule-dot")
@@ -174,7 +180,12 @@ var innerRadius = width / 5;
 var outerRadius = width / 2 - gMargin;
 
 Promise.all([
-  d3.csv("points.csv", (d) => ({ year: +d.year, points_avg: +d.points_avg })),
+  d3.csv("points.csv", (d) => ({
+    year: +d.year,
+    points_avg: +d.points_avg,
+    FG: +d.FG,
+    IIIP: +d["3P"],
+  })),
   d3.csv("nba_rule_changes.csv", (d) => ({
     year: +d.year,
     rule: d.rule,
@@ -190,34 +201,37 @@ Promise.all([
   // Scales
 
   //clean data to only include years from 1950 onward
-  // pointsData = pointsData.filter((d) => d.year >= 1950);
-  // ruleData = ruleData.filter((d) => d.year >= 1950);
-  // //if league ended before 1950, remove it
-  // //if league started after 1950, change start to 1950
-  // leagueData.forEach((d) => {
-  //   if (d.end < 1950) {
-  //     d.start = 1950;
-  //   }
-  // });
-  // leagueData = leagueData.filter((d) => d.end >= 1950);
-  // console.log(leagueData);
+  pointsData = pointsData.filter((d) => d.year >= 1950);
+  ruleData = ruleData.filter((d) => d.year >= 1950);
+  //if league ended before 1950, remove it
+  //if league started after 1950, change start to 1950
+  leagueData.forEach((d) => {
+    if (d.end < 1950) {
+      d.start = 1950;
+    }
+  });
+  leagueData = leagueData.filter((d) => d.end >= 1950);
+  console.log(leagueData);
 
   const radialX = d3
     .scaleLinear()
-    .domain([1888, 2025])
+    .domain([1950, 2025])
     .range([0, 2 * Math.PI]);
 
-  const radialY = d3.scaleRadial(
-    [
-      d3.min(pointsData, (d) => d.points_avg),
+  const FGMax = d3.max(pointsData, (d) => d.FG);
+  const IIIPMax = d3.max(pointsData, (d) => d.IIIP);
 
-      d3.max(pointsData, (d) => d.points_avg),
-    ],
-    [gHeight / 5, gHeight / 2 - gMargin]
+  const maxFG_IIIP = Math.max(FGMax, IIIPMax);
+
+  const radialYRungII = d3.scaleRadial(
+    [0, maxFG_IIIP + 5],
+    [gHeight / 2 - 3 * gMargin, gHeight / 2 - 2 * gMargin]
   );
 
+  const tooltip = d3.select("#tooltip");
   //add important rules arcs
 
+  var currentTar;
   var ruleGroup = graphic
     .append("g")
     .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
@@ -227,12 +241,10 @@ Promise.all([
     .data(ruleData)
     .join("path")
     .attr("d", (d, i) => {
-      console.log(d);
-      var innerRadius = gHeight / 5;
-      const outerRadius = gHeight / 2 - gMargin;
-      const startAngle = radialX(d.year - 0.75);
-      const endAngle = radialX(d.year + 0.75);
-      console.log(innerRadius, outerRadius, startAngle, endAngle);
+      var innerRadius = gHeight / 2 - gMargin;
+      const outerRadius = gHeight;
+      const startAngle = radialX(d.year);
+      const endAngle = radialX(d.year + 1);
       return d3.arc()({
         innerRadius,
         outerRadius,
@@ -240,80 +252,225 @@ Promise.all([
         endAngle,
       });
     })
-    .attr("fill", "#CFCED2")
+    .attr("fill", "#900e2fff")
+    .attr("stroke", "#000000ff")
+    .attr("opacity", 0.4)
+    .attr("stroke-width", 0.5)
+    .on("mousemove", (event, d) => {
+      tooltip
+        .style("left", event.pageX + 12 + "px")
+        .style("top", event.pageY - 40 + "px")
+
+        .classed("hidden", false);
+      //on hover make arc more opaque
+      currentTar = d3.select(event.currentTarget);
+      currentTar.attr("opacity", 0.8);
+      tooltip.select("#tooltip-year").text(d.year);
+      tooltip.select("#tooltip-rule").text(d.rule);
+      tooltip.select("#tooltip-outcome").text(d.outcome);
+    })
+    .on("mouseout", () => {
+      tooltip.classed("hidden", true);
+      currentTar.attr("opacity", 0.4);
+    });
+
+  //colors for arcs
+  var pointsColor = d3
+    .scaleLinear()
+    .domain([
+      d3.min(pointsData, (d) => d.points_avg),
+      100,
+      d3.max(pointsData, (d) => d.points_avg),
+    ])
+    .range(["#c7cb85ff", "white", "#073c41ff"]);
+
+  //add arcs for average points over the years
+  var pointsGroup = graphic
+    .append("g")
+    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+
+  pointsGroup
+    .selectAll("path")
+    .data(pointsData)
+    .join("path")
+    .attr("d", (d, i) => {
+      var innerRadius = gHeight / 2 + -gMargin * 2;
+      const outerRadius = gHeight / 2 - gMargin;
+      const startAngle = radialX(d.year);
+      const endAngle = radialX(d.year + 1);
+      return d3.arc()({
+        innerRadius,
+        outerRadius,
+        startAngle,
+        endAngle,
+      });
+    })
+    //each arc colored based on points average, shades of blue from white to dark blue
+    .attr("fill", function (d) {
+      return pointsColor(d.points_avg);
+    })
+    //tooltip for points average
     .on("mousemove", (event, d) => {
       leagueTooltip
         .style("left", event.pageX + 12 + "px")
         .style("top", event.pageY - 40 + "px")
         .classed("hidden", false);
-      leagueTooltip.select("#tooltip-year").text(d.start);
-      leagueTooltip.select("#tooltip-league").text(d.league);
+      leagueTooltip.select("#tooltip-year").text(d.year);
+      leagueTooltip
+        .select("#tooltip-league")
+        .text(`Avg Points in ${d.year}: ${d.points_avg.toFixed(2)}`);
     })
     .on("mouseout", () => leagueTooltip.classed("hidden", true));
 
-  const line = d3
-    .lineRadial()
-    // .curve(d3.curveLinearClosed)
-    .angle((d) => radialX(d.year))
-    .radius((d) => radialY(d.points_avg));
+  // FG
+  //colors for arcs of FG
+  var fgColor = d3
+    .scaleLinear()
+    .domain([d3.min(pointsData, (d) => d.FG), d3.max(pointsData, (d) => d.FG)])
+    .range(["#a6eb11ff", "#d48504ff"]);
 
-  graphic
-    .append("path")
-    .attr("d", line(pointsData))
-    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`)
-    .attr("stroke", "steelblue")
-    .attr("fill", "none");
+  //add arcs for average points over the years
+  var fgGroup = graphic
+    .append("g")
+    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
 
-  // full radius circle for reference
-  graphic
-    .append("circle")
-    // .attr("class", "center")
-    .attr("stroke", "blue")
-    .attr("fill", "none")
-    .attr("opacity", 0.4)
-    .attr("r", radialY(d3.max(pointsData, (d) => d.points_avg)))
-    .attr("cx", gHeight / 2)
-    .attr("cy", gHeight / 2);
-  //add arcs for each 2 years of points. starting in 1950
-  const colors = [
-    "#41868C",
-    "#83A3A6",
-    "#85577F",
-    "#A8719A",
-    "#AD7979",
-    "#E48282",
-    "#EFC478",
-  ];
+  fgGroup
+    .selectAll("path")
+    .data(pointsData)
+    .join("path")
+    .attr("d", (d, i) => {
+      var innerRadius = gHeight / 2 - 3 * gMargin;
+      const outerRadius = gHeight / 2 - 2 * gMargin;
+      const startAngle = radialX(d.year);
+      const endAngle = radialX(d.year + 1);
+      return d3.arc()({
+        innerRadius,
+        outerRadius,
+        startAngle,
+        endAngle,
+      });
+    })
+    //each arc colored based on points average, shades of blue from white to dark blue
+    .attr("fill", function (d) {
+      return fgColor(d.FG);
+    });
+
+  //add arcs for average three pointers over the years
+  var iiipGroup = graphic
+    .append("g")
+    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+
+  iiipGroup
+    .selectAll("path")
+    .data(pointsData)
+    .join("path")
+    .attr("d", (d, i) => {
+      var innerRadius = gHeight / 2 - 3 * gMargin;
+      const outerRadius = radialYRungII(d.IIIP);
+      const startAngle = radialX(d.year + 0.25);
+      const endAngle = radialX(d.year + 0.75);
+      return d3.arc()({
+        innerRadius,
+        outerRadius,
+        startAngle,
+        endAngle,
+      });
+    })
+    //each arc colored based on points average, shades of blue from white to dark blue
+    .attr("fill", function (d) {
+      return "black";
+    });
+
+  // // line for 2 point
+  // const ftLine = d3
+  //   .lineRadial()
+  //   // .curve(d3.curveLinearClosed)
+  //   .angle((d) => radialX(d.year))
+  //   .radius((d) => radialYRungII(d.FG));
+
+  // graphic
+  //   .append("path")
+  //   .attr("d", ftLine(pointsData))
+  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`)
+  //   .attr("stroke", "steelblue")
+  //   .attr("fill", "none");
+
+  // // line for 3 point shots
+  // const iiipLine = d3
+  //   .lineRadial()
+  //   // .curve(d3.curveLinearClosed)
+  //   .angle((d) => radialX(d.year))
+  //   .radius((d) => radialYRungII(d.IIIP));
+
+  // graphic
+  //   .append("path")
+  //   .attr("d", iiipLine(pointsData))
+  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`)
+  //   .attr("stroke", "#500c0cff")
+  //   .attr("fill", "none");
 
   //sorting so bars can share ringsss
   leagueData.sort((a, b) => d3.ascending(a.duration, b.duration));
 
-  const barWidth = 13;
-  const barGap = 2;
-  // Tooltip setup
+  // const barWidth = 13;
+  // const barGap = 2;
+
+  // // Tooltip setup
   const leagueTooltip = d3.select("#league-tooltip");
 
-  var arcGroup = graphic
+  // var arcGroup = graphic
+  //   .append("g")
+  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+
+  // arcGroup
+  //   .selectAll("path")
+  //   .data(leagueData)
+  //   .join("path")
+  //   .attr("d", (d, i) => {
+  //     console.log(d);
+  //     var innerRadius = 10;
+  //     //manually place pie slices to optimize space and avoid overlap
+  //     if (i == 3) innerRadius = (i - 2) * (barWidth + barGap);
+  //     else if (i == 1) innerRadius = i * (barWidth + barGap);
+  //     else if (i == 5) innerRadius = 2 * (barWidth + barGap);
+  //     else if (i < 6) innerRadius = 2 * (barWidth + barGap);
+  //     else innerRadius = (i - 6) * (barWidth + barGap);
+  //     const outerRadius = innerRadius + barWidth;
+  //     const startAngle = radialX(d.start);
+  //     const endAngle = radialX(d.end);
+  //     console.log(innerRadius, outerRadius, startAngle, endAngle);
+  //     return d3.arc()({
+  //       innerRadius,
+  //       outerRadius,
+  //       startAngle,
+  //       endAngle,
+  //     });
+  //   })
+  //   .attr("fill", (d, i) => colors[i % colors.length])
+  //   .on("mousemove", (event, d) => {
+  //     leagueTooltip
+  //       .style("left", event.pageX + 12 + "px")
+  //       .style("top", event.pageY - 40 + "px")
+  //       .classed("hidden", false);
+  //     leagueTooltip.select("#tooltip-year").text(d.start);
+  //     leagueTooltip.select("#tooltip-league").text(d.league);
+  //   })
+  //   .on("mouseout", () => leagueTooltip.classed("hidden", true));
+
+  //arcs for gridlines
+  var gridGroup = graphic
     .append("g")
     .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
 
-  arcGroup
+  gridGroup
     .selectAll("path")
-    .data(leagueData)
+    .data(pointsData)
     .join("path")
     .attr("d", (d, i) => {
-      console.log(d);
-      var innerRadius = 10;
-      //manually place pie slices to optimize space and avoid overlap
-      if (i == 3) innerRadius = (i - 2) * (barWidth + barGap);
-      else if (i == 1) innerRadius = i * (barWidth + barGap);
-      else if (i == 5) innerRadius = 2 * (barWidth + barGap);
-      else if (i < 6) innerRadius = 2 * (barWidth + barGap);
-      else innerRadius = (i - 6) * (barWidth + barGap);
-      const outerRadius = innerRadius + barWidth;
-      const startAngle = radialX(d.start);
-      const endAngle = radialX(d.end);
-      console.log(innerRadius, outerRadius, startAngle, endAngle);
+      var innerRadius = 0;
+      const outerRadius = gHeight / 2 - gMargin;
+      const startAngle = radialX(d.year);
+      const endAngle = radialX(d.year + 1);
       return d3.arc()({
         innerRadius,
         outerRadius,
@@ -321,14 +478,44 @@ Promise.all([
         endAngle,
       });
     })
-    .attr("fill", (d, i) => colors[i % colors.length])
-    .on("mousemove", (event, d) => {
-      leagueTooltip
-        .style("left", event.pageX + 12 + "px")
-        .style("top", event.pageY - 40 + "px")
-        .classed("hidden", false);
-      leagueTooltip.select("#tooltip-year").text(d.start);
-      leagueTooltip.select("#tooltip-league").text(d.league);
-    })
-    .on("mouseout", () => leagueTooltip.classed("hidden", true));
+    .attr("fill", "none")
+    .attr("stroke", "#000000ff")
+    .attr("opacity", 0.1)
+    .attr("stroke-width", 0.25);
+
+  // full radius circle for reference RUNGI
+  gridGroup
+    .append("circle")
+    // .attr("class", "center")
+    .attr("stroke", "#000000ff")
+    .attr("fill", "none")
+    .attr("stroke-width", 0.25)
+    .attr("opacity", 0.5)
+    .attr("r", gHeight / 2 - gMargin)
+    .attr("cx", 0)
+    .attr("cy", 0);
+
+  // next mark RUNGII
+  gridGroup
+    .append("circle")
+    // .attr("class", "center")
+    .attr("stroke", "#000000ff")
+    .attr("fill", "none")
+    .attr("stroke-width", 0.25)
+    .attr("opacity", 0.5)
+    .attr("r", gHeight / 2 - 2 * gMargin)
+    .attr("cx", 0)
+    .attr("cy", 0);
+
+  // next mark RUNGIII
+  gridGroup
+    .append("circle")
+    // .attr("class", "center")
+    .attr("stroke", "#000000ff")
+    .attr("fill", "none")
+    .attr("stroke-width", 0.25)
+    .attr("opacity", 0.5)
+    .attr("r", gHeight / 2 - 3 * gMargin)
+    .attr("cx", 0)
+    .attr("cy", 0);
 });
