@@ -11,6 +11,7 @@ const colors = [
   "#E48282",
   "#EFC478",
 ];
+
 Promise.all([
   d3.csv("points.csv", (d) => ({ year: +d.year, points_avg: +d.points_avg })),
   d3.csv("nba_rule_changes.csv", (d) => ({
@@ -175,7 +176,7 @@ d3.csv("basketball_leagues_duration.csv").then((data) => {
 var graphic = d3.select("#circleSVG");
 var gWidth = +graphic.attr("width");
 var gHeight = +graphic.attr("height");
-var gMargin = 50;
+var gMargin = 40;
 var innerRadius = width / 5;
 var outerRadius = width / 2 - gMargin;
 
@@ -183,8 +184,8 @@ Promise.all([
   d3.csv("points.csv", (d) => ({
     year: +d.year,
     points_avg: +d.points_avg,
-    FG: +d.FG,
-    IIIP: +d["3P"],
+    FG: +d.FG * 2,
+    IIIP: +d["3P"] * 3,
   })),
   d3.csv("nba_rule_changes.csv", (d) => ({
     year: +d.year,
@@ -223,9 +224,23 @@ Promise.all([
 
   const maxFG_IIIP = Math.max(FGMax, IIIPMax);
 
+  const radialYRungI = d3.scaleRadial(
+    [
+      100,
+      // d3.min(pointsData, (d) => d.points_avg),
+      d3.max(pointsData, (d) => d.points_avg),
+    ],
+    [gHeight / 2 - 2 * gMargin, gHeight / 2 - gMargin]
+  );
+
   const radialYRungII = d3.scaleRadial(
     [0, maxFG_IIIP + 5],
     [gHeight / 2 - 3 * gMargin, gHeight / 2 - 2 * gMargin]
+  );
+
+  const radialYRungIII = d3.scaleRadial(
+    [0, maxFG_IIIP + 5],
+    [gHeight / 2 - 3 * gMargin, gHeight / 2 - 4 * gMargin]
   );
 
   const tooltip = d3.select("#tooltip");
@@ -241,7 +256,7 @@ Promise.all([
     .data(ruleData)
     .join("path")
     .attr("d", (d, i) => {
-      var innerRadius = gHeight / 2 - gMargin;
+      var innerRadius = gHeight / 2 - 2 * gMargin;
       const outerRadius = gHeight;
       const startAngle = radialX(d.year);
       const endAngle = radialX(d.year + 1);
@@ -274,66 +289,68 @@ Promise.all([
       currentTar.attr("opacity", 0.4);
     });
 
-  const pointsRadiusScale = d3
-    .scaleLinear()
-    .domain([0, d3.max(pointsData, (d) => d.FG)])
-    .range([0, 6]);
+  // const pointsRadiusScale = d3
+  //   .scaleLinear()
+  //   .domain([0, d3.max(pointsData, (d) => d.FG)])
+  //   .range([0, 6]);
 
-  //add circles to represent number of 2 point shots and 3 point shots
-  //add arcs for average points over the years
-  var FPGroup = graphic
-    .append("g")
-    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+  // //add circles to represent number of 2 point shots and 3 point shots
+  // //add arcs for average points over the years
+  // var FPGroup = graphic
+  //   .append("g")
+  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
 
-  FPGroup.selectAll("circle")
-    .data(pointsData)
-    .join("circle")
-    .attr("r", (d) => {
-      //make a circle based on number of 2 point shots
-      return pointsRadiusScale(d.FG);
-    })
-    //shift it over farther from the center
-    .attr("fill", "#073c41ff")
-    .attr("cx", (d) => {
-      const angle = radialX(d.year + 0.5) - Math.PI / 2;
-      const radius = gHeight / 2 - 2.5 * gMargin;
-      return radius * Math.cos(angle);
-    })
-    .attr("cy", (d) => {
-      return (
-        radialYRungII(d.FG) * Math.sin(radialX(d.year + 0.5) - Math.PI / 2)
-      );
-    })
-    .attr("stroke", "#000000ff")
-    .attr("opacity", 0.3);
+  // FPGroup.selectAll("circle")
+  //   .data(pointsData)
+  //   .join("circle")
+  //   .attr("r", (d) => {
+  //     //make a circle based on number of 2 point shots
+  //     return pointsRadiusScale(d.FG);
+  //   })
+  //   //shift it over farther from the center
+  //   .attr("fill", "#073c41ff")
+  //   .attr("cx", (d) => {
+  //     const angle = radialX(d.year + 0.5) - Math.PI / 2;
+  //     const radius = gHeight / 2 - 2.5 * gMargin;
+  //     return radius * Math.cos(angle);
+  //   })
+  //   .attr("cy", (d) => {
+  //     return (
+  //       radialYRungII(d.FG) * Math.sin(radialX(d.year + 0.5) - Math.PI / 2)
+  //     );
+  //   })
+  //   .attr("stroke", "#000000ff")
+  //   .attr("opacity", 0.3);
 
-  var IIIGroup = graphic
-    .append("g")
-    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+  // var IIIGroup = graphic
+  //   .append("g")
+  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
 
-  //same thing but for 3 point shots
-  IIIGroup.selectAll("circle")
-    .data(pointsData)
-    .join("circle")
-    .attr("r", (d) => {
-      //make a circle based on number of 3 point shots
-      return pointsRadiusScale(d.IIIP);
-    })
-    //shift it over farther from the center
-    .attr("fill", "#360741ff")
-    .attr("cx", (d) => {
-      const angle = radialX(d.year + 0.5) - Math.PI / 2;
-      const radius = gHeight / 2 - 2.5 * gMargin;
-      return radius * Math.cos(angle);
-    })
-    .attr("cy", (d) => {
-      return (
-        radialYRungII(d.IIIP) * Math.sin(radialX(d.year + 0.5) - Math.PI / 2)
-      );
-    })
-    .attr("stroke", "#000000ff")
-    .attr("opacity", 0.3);
+  // //same thing but for 3 point shots
+  // IIIGroup.selectAll("circle")
+  //   .data(pointsData)
+  //   .join("circle")
+  //   .attr("r", (d) => {
+  //     //make a circle based on number of 3 point shots
+  //     return pointsRadiusScale(d.IIIP);
+  //   })
+  //   //shift it over farther from the center
+  //   .attr("fill", "#360741ff")
+  //   .attr("cx", (d) => {
+  //     const angle = radialX(d.year + 0.5) - Math.PI / 2;
+  //     const radius = gHeight / 2 - 2.5 * gMargin;
+  //     return radius * Math.cos(angle);
+  //   })
+  //   .attr("cy", (d) => {
+  //     return (
+  //       radialYRungII(d.IIIP) * Math.sin(radialX(d.year + 0.5) - Math.PI / 2)
+  //     );
+  //   })
+  //   .attr("stroke", "#000000ff")
+  //   .attr("opacity", 0.3);
 
+  /* colored ARCS for points AVG
+  
   //colors for arcs
   var pointsColor = d3
     .scaleLinear()
@@ -382,6 +399,9 @@ Promise.all([
     })
     .on("mouseout", () => leagueTooltip.classed("hidden", true));
 
+    ARCS for POINTS AVG ENDS HERE
+    */
+
   // FG
   //colors for arcs of FG
   // var fgColor = d3
@@ -400,7 +420,7 @@ Promise.all([
   //   .join("path")
   //   .attr("d", (d, i) => {
   //     var innerRadius = gHeight / 2 - 3 * gMargin;
-  //     const outerRadius = gHeight / 2 - 2 * gMargin;
+  //     const outerRadius = radialYRungII(d.FG);
   //     const startAngle = radialX(d.year);
   //     const endAngle = radialX(d.year + 1);
   //     return d3.arc()({
@@ -415,59 +435,76 @@ Promise.all([
   //     return fgColor(d.FG);
   //   });
 
-  //add arcs for average three pointers over the years
-  var iiipGroup = graphic
-    .append("g")
-    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+  // //add arcs for average three pointers over the years
+  // var iiipGroup = graphic
+  //   .append("g")
+  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
 
-  iiipGroup
-    .selectAll("path")
-    .data(pointsData)
-    .join("path")
-    .attr("d", (d, i) => {
-      var innerRadius = gHeight / 2 - 3 * gMargin;
-      const outerRadius = radialYRungII(d.IIIP);
-      const startAngle = radialX(d.year + 0.25);
-      const endAngle = radialX(d.year + 0.75);
-      return d3.arc()({
-        innerRadius,
-        outerRadius,
-        startAngle,
-        endAngle,
-      });
-    })
-    //each arc colored based on points average, shades of blue from white to dark blue
-    .attr("fill", function (d) {
-      return "black";
-    });
+  // iiipGroup
+  //   .selectAll("path")
+  //   .data(pointsData)
+  //   .join("path")
+  //   .attr("d", (d, i) => {
+  //     var innerRadius = gHeight / 2 - 3 * gMargin;
+  //     const outerRadius = radialYRungII(d.IIIP);
+  //     const startAngle = radialX(d.year);
+  //     const endAngle = radialX(d.year + 1);
+  //     return d3.arc()({
+  //       innerRadius,
+  //       outerRadius,
+  //       startAngle,
+  //       endAngle,
+  //     });
+  //   })
+  //   //each arc colored based on points average, shades of blue from white to dark blue
+  //   .attr("fill", function (d) {
+  //     return "black";
+  //   });
 
-  // // line for 2 point
+  // area for full points avg
   // const ftLine = d3
   //   .lineRadial()
-  //   // .curve(d3.curveLinearClosed)
-  //   .angle((d) => radialX(d.year))
-  //   .radius((d) => radialYRungII(d.FG));
+  //   .curve(d3.curveMonotoneX)
+  //   .angle((d) => radialX(d.year));
+  // // .radius((d) => radialYRungII(d.FG));
 
-  // graphic
-  //   .append("path")
-  //   .attr("d", ftLine(pointsData))
-  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`)
-  //   .attr("stroke", "steelblue")
-  //   .attr("fill", "none");
+  const ftArea = d3
+    .areaRadial()
+    .curve(d3.curveNatural)
+    .angle((d) => radialX(d.year));
 
-  // // line for 3 point shots
-  // const iiipLine = d3
-  //   .lineRadial()
-  //   // .curve(d3.curveLinearClosed)
-  //   .angle((d) => radialX(d.year))
-  //   .radius((d) => radialYRungII(d.IIIP));
+  graphic
+    .append("path")
+    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`)
+    // .attr("stroke", "steelblue")
+    .attr("fill", "#3fb5c0ff")
+    .attr(
+      "d",
+      ftArea
+        .innerRadius(gHeight / 2 - 2 * gMargin)
+        .outerRadius((d) => radialYRungI(d.points_avg))(pointsData)
+    );
 
-  // graphic
-  //   .append("path")
-  //   .attr("d", iiipLine(pointsData))
-  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`)
-  //   .attr("stroke", "#500c0cff")
-  //   .attr("fill", "none");
+  // line for 3 point
+  const iiipLine = d3
+    .lineRadial()
+    .curve(d3.curveBumpX)
+    .angle((d) => radialX(d.year));
+  // .radius((d) => radialYRungII(d.FG));
+
+  graphic
+    .append("path")
+    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`)
+    .attr("stroke", "steelblue")
+    .attr("fill", "orange")
+    .attr("opacity", 0.3)
+    .attr(
+      "d",
+      ftArea
+        .innerRadius(gHeight / 2 - 3 * gMargin)
+        .outerRadius((d) => radialYRungII(d.IIIP))(pointsData)
+    );
+  console.log(pointsData);
 
   //sorting so bars can share ringsss
   leagueData.sort((a, b) => d3.ascending(a.duration, b.duration));
@@ -528,7 +565,7 @@ Promise.all([
     .join("path")
     .attr("d", (d, i) => {
       var innerRadius = 0;
-      const outerRadius = gHeight / 2 - gMargin;
+      const outerRadius = gHeight / 2 - 2 * gMargin;
       const startAngle = radialX(d.year);
       const endAngle = radialX(d.year + 1);
       return d3.arc()({
@@ -550,7 +587,7 @@ Promise.all([
     .attr("stroke", "#000000ff")
     .attr("fill", "none")
     .attr("stroke-width", 0.25)
-    .attr("opacity", 0.5)
+    .attr("opacity", 0)
     .attr("r", gHeight / 2 - gMargin)
     .attr("cx", 0)
     .attr("cy", 0);
