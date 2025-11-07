@@ -274,6 +274,66 @@ Promise.all([
       currentTar.attr("opacity", 0.4);
     });
 
+  const pointsRadiusScale = d3
+    .scaleLinear()
+    .domain([0, d3.max(pointsData, (d) => d.FG)])
+    .range([0, 6]);
+
+  //add circles to represent number of 2 point shots and 3 point shots
+  //add arcs for average points over the years
+  var FPGroup = graphic
+    .append("g")
+    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+
+  FPGroup.selectAll("circle")
+    .data(pointsData)
+    .join("circle")
+    .attr("r", (d) => {
+      //make a circle based on number of 2 point shots
+      return pointsRadiusScale(d.FG);
+    })
+    //shift it over farther from the center
+    .attr("fill", "#073c41ff")
+    .attr("cx", (d) => {
+      const angle = radialX(d.year + 0.5) - Math.PI / 2;
+      const radius = gHeight / 2 - 2.5 * gMargin;
+      return radius * Math.cos(angle);
+    })
+    .attr("cy", (d) => {
+      return (
+        radialYRungII(d.FG) * Math.sin(radialX(d.year + 0.5) - Math.PI / 2)
+      );
+    })
+    .attr("stroke", "#000000ff")
+    .attr("opacity", 0.3);
+
+  var IIIGroup = graphic
+    .append("g")
+    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+
+  //same thing but for 3 point shots
+  IIIGroup.selectAll("circle")
+    .data(pointsData)
+    .join("circle")
+    .attr("r", (d) => {
+      //make a circle based on number of 3 point shots
+      return pointsRadiusScale(d.IIIP);
+    })
+    //shift it over farther from the center
+    .attr("fill", "#360741ff")
+    .attr("cx", (d) => {
+      const angle = radialX(d.year + 0.5) - Math.PI / 2;
+      const radius = gHeight / 2 - 2.5 * gMargin;
+      return radius * Math.cos(angle);
+    })
+    .attr("cy", (d) => {
+      return (
+        radialYRungII(d.IIIP) * Math.sin(radialX(d.year + 0.5) - Math.PI / 2)
+      );
+    })
+    .attr("stroke", "#000000ff")
+    .attr("opacity", 0.3);
+
   //colors for arcs
   var pointsColor = d3
     .scaleLinear()
@@ -324,36 +384,36 @@ Promise.all([
 
   // FG
   //colors for arcs of FG
-  var fgColor = d3
-    .scaleLinear()
-    .domain([d3.min(pointsData, (d) => d.FG), d3.max(pointsData, (d) => d.FG)])
-    .range(["#a6eb11ff", "#d48504ff"]);
+  // var fgColor = d3
+  //   .scaleLinear()
+  //   .domain([d3.min(pointsData, (d) => d.FG), d3.max(pointsData, (d) => d.FG)])
+  //   .range(["#a6eb11ff", "#d48504ff"]);
 
-  //add arcs for average points over the years
-  var fgGroup = graphic
-    .append("g")
-    .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
+  // //add arcs for average points over the years
+  // var fgGroup = graphic
+  //   .append("g")
+  //   .attr("transform", `translate(${gHeight / 2},${gHeight / 2})`);
 
-  fgGroup
-    .selectAll("path")
-    .data(pointsData)
-    .join("path")
-    .attr("d", (d, i) => {
-      var innerRadius = gHeight / 2 - 3 * gMargin;
-      const outerRadius = gHeight / 2 - 2 * gMargin;
-      const startAngle = radialX(d.year);
-      const endAngle = radialX(d.year + 1);
-      return d3.arc()({
-        innerRadius,
-        outerRadius,
-        startAngle,
-        endAngle,
-      });
-    })
-    //each arc colored based on points average, shades of blue from white to dark blue
-    .attr("fill", function (d) {
-      return fgColor(d.FG);
-    });
+  // fgGroup
+  //   .selectAll("path")
+  //   .data(pointsData)
+  //   .join("path")
+  //   .attr("d", (d, i) => {
+  //     var innerRadius = gHeight / 2 - 3 * gMargin;
+  //     const outerRadius = gHeight / 2 - 2 * gMargin;
+  //     const startAngle = radialX(d.year);
+  //     const endAngle = radialX(d.year + 1);
+  //     return d3.arc()({
+  //       innerRadius,
+  //       outerRadius,
+  //       startAngle,
+  //       endAngle,
+  //     });
+  //   })
+  //   //each arc colored based on points average, shades of blue from white to dark blue
+  //   .attr("fill", function (d) {
+  //     return fgColor(d.FG);
+  //   });
 
   //add arcs for average three pointers over the years
   var iiipGroup = graphic
