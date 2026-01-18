@@ -154,7 +154,8 @@ Promise.all([
     })
     //shift it over farther from the center
     .attr("fill", "#073c41ff")
-    .attr("cx", (d, i) => i * 50)
+    .attr("opacity", (d, i) => 1 - i * 0.1)
+    .attr("cx", (d, i) => 50 + i * i * 8)
     .attr("cy", 200);
 });
 
