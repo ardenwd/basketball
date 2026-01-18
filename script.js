@@ -13,13 +13,22 @@ const colors = [
 ];
 
 Promise.all([
-  d3.csv("points.csv", (d) => ({ year: +d.year, points_avg: +d.points_avg })),
+  d3.csv("points.csv", (d) => ({
+    year: +d.year,
+    points_avg: +d.points_avg,
+    total_points: +d.threeP,
+    three_p: +(d.points_avg - d.threeP * 3),
+  })),
   d3.csv("nba_rule_changes.csv", (d) => ({
     year: +d.year,
     rule: d.rule,
     outcome: d.outcome,
   })),
-]).then(([pointsData, ruleData]) => {
+  d3.csv("nba_year_salaries.csv", (d) => ({
+    year: +d.year,
+    salary: +d.salary,
+  })),
+]).then(([pointsData, ruleData, salaryData]) => {
   // Scales
   const x = d3
     .scaleLinear()
@@ -34,7 +43,9 @@ Promise.all([
     ])
     .range([height - margin.bottom, margin.top]);
 
+  console.log(pointsData);
   // Axes
+
   svg
     .append("g")
     .attr("transform", `translate(0,${height - margin.bottom})`)
@@ -52,6 +63,12 @@ Promise.all([
     .y((d) => y(d.points_avg))
     .curve(d3.curveMonotoneX);
 
+  const lineThreeP = d3
+    .line()
+    .x((d) => x(d.year))
+    .y((d) => y(d.three_p))
+    .curve(d3.curveMonotoneX);
+
   svg
     .append("path")
     .datum(pointsData)
@@ -59,6 +76,14 @@ Promise.all([
     .attr("stroke", "steelblue")
     .attr("stroke-width", 2.5)
     .attr("d", line);
+
+  svg
+    .append("path")
+    .datum(pointsData)
+    .attr("fill", "none")
+    .attr("stroke", "red")
+    .attr("stroke-width", 2.5)
+    .attr("d", lineThreeP);
 
   // Tooltip setup
 
@@ -107,6 +132,30 @@ Promise.all([
     .attr("text-anchor", "middle")
     .attr("transform", "rotate(-90)")
     .text("Average Points per Game");
+
+  const salaries = d3.select("#salary");
+
+  const radiusScale = d3
+    .scaleRadial()
+    .domain([0, d3.max(salaryData, (d) => d.salary)])
+    .range([0, 200]);
+
+  const decadeSalaries = salaryData.filter((d) => d.year % 10 == 0);
+  console.log(decadeSalaries);
+  salaries
+    .append("g")
+    .attr("transform", `translate(0,20)`)
+
+    .selectAll(".ball")
+    .data(decadeSalaries)
+    .join("circle")
+    .attr("r", (d) => {
+      return radiusScale(d.salary);
+    })
+    //shift it over farther from the center
+    .attr("fill", "#073c41ff")
+    .attr("cx", (d, i) => i * 50)
+    .attr("cy", 200);
 });
 
 const leagues = d3.select("#leagues");
